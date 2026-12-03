@@ -1,9 +1,9 @@
 /*
 ===============================================================================
 Script:     load_silver_tables.sql
-Purpose:    Transform CRM customer data from Bronze to Silver.
+Purpose:    Transform CRM customer and product data from Bronze to Silver.
 
-WARNING:    This script truncates the Silver customer table before loading it.
+WARNING:    This script truncates the listed Silver tables before loading them.
 ===============================================================================
 */
 
@@ -54,3 +54,55 @@ WHERE latest_record = 1;
 
 -- Verify the number of transformed customer records.
 SELECT COUNT(*) AS crm_cust_info_row_count FROM crm_cust_info;
+
+
+-- Reload the Silver product table from the Bronze source.
+TRUNCATE TABLE crm_prd_info;
+
+INSERT INTO crm_prd_info (
+    prd_id,
+    cat_id,
+    prd_key,
+    prd_nm,
+    prd_cost,
+    prd_line,
+    prd_start_dt,
+    prd_end_dt
+)
+SELECT
+    b.prd_id,
+    -- Derive the category identifier from the product key.
+    REPLACE(SUBSTRING(b.prd_key, 1, 5), '-', '_') AS cat_id,
+    -- Remove the category prefix from the product key.
+    SUBSTRING(b.prd_key, 7) AS prd_key,
+    -- Remove leading and trailing spaces from the product name.
+    TRIM(b.prd_nm) AS prd_nm,
+    -- Replace missing or negative costs with zero.
+    CASE
+        WHEN b.prd_cost IS NULL THEN 0
+        WHEN b.prd_cost < 0 THEN 0
+        ELSE b.prd_cost
+    END AS prd_cost,
+    -- Standardize product-line codes.
+    CASE UPPER(TRIM(b.prd_line))
+        WHEN 'R' THEN 'Road'
+        WHEN 'M' THEN 'Mountain'
+        WHEN 'S' THEN 'Other Sales'
+        WHEN 'T' THEN 'Touring'
+        ELSE 'n/a'
+    END AS prd_line,
+    CAST(b.prd_start_dt AS DATE) AS prd_start_dt,
+    -- Derive the end date from the following version's start date.
+    CAST(
+        DATE_SUB(
+            LEAD(b.prd_start_dt) OVER (
+                PARTITION BY b.prd_key
+                ORDER BY b.prd_start_dt
+            ),
+            INTERVAL 1 DAY
+        ) AS DATE
+    ) AS prd_end_dt
+FROM bronze.crm_prd_info AS b;
+
+-- Verify the number of transformed product records.
+SELECT COUNT(*) AS crm_prd_info_row_count FROM crm_prd_info;
