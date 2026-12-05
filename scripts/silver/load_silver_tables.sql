@@ -1,7 +1,7 @@
 /*
 ===============================================================================
 Script:     load_silver_tables.sql
-Purpose:    Transform CRM customer and product data from Bronze to Silver.
+Purpose:    Transform CRM customer, product, and sales data from Bronze to Silver.
 
 WARNING:    This script truncates the listed Silver tables before loading them.
 ===============================================================================
@@ -106,3 +106,60 @@ FROM bronze.crm_prd_info AS b;
 
 -- Verify the number of transformed product records.
 SELECT COUNT(*) AS crm_prd_info_row_count FROM crm_prd_info;
+
+
+-- Reload the Silver sales table from the Bronze source.
+TRUNCATE TABLE crm_sales_details;
+
+INSERT INTO crm_sales_details (
+    sls_ord_num,
+    sls_prd_key,
+    sls_cust_id,
+    sls_order_dt,
+    sls_ship_dt,
+    sls_due_dt,
+    sls_sales,
+    sls_quantity,
+    sls_price
+)
+SELECT
+    b.sls_ord_num,
+    b.sls_prd_key,
+    b.sls_cust_id,
+    -- Convert valid YYYYMMDD source values to dates.
+    CASE
+        WHEN b.sls_order_dt = 0 OR CHAR_LENGTH(b.sls_order_dt) != 8 THEN NULL
+        ELSE STR_TO_DATE(b.sls_order_dt, '%Y%m%d')
+    END AS sls_order_dt,
+    CASE
+        WHEN b.sls_ship_dt = 0 OR CHAR_LENGTH(b.sls_ship_dt) != 8 THEN NULL
+        ELSE STR_TO_DATE(b.sls_ship_dt, '%Y%m%d')
+    END AS sls_ship_dt,
+    CASE
+        WHEN b.sls_due_dt = 0 OR CHAR_LENGTH(b.sls_due_dt) != 8 THEN NULL
+        ELSE STR_TO_DATE(b.sls_due_dt, '%Y%m%d')
+    END AS sls_due_dt,
+    -- Recalculate invalid sales values from quantity and the corrected price.
+    CASE
+        WHEN b.sls_sales IS NULL
+            OR b.sls_sales <= 0
+            OR b.sls_sales != b.sls_quantity * b.corrected_price
+            THEN b.sls_quantity * b.corrected_price
+        ELSE b.sls_sales
+    END AS sls_sales,
+    b.sls_quantity,
+    b.corrected_price AS sls_price
+FROM (
+    SELECT
+        b.*,
+        -- Derive a corrected price from sales and quantity when needed.
+        CASE
+            WHEN b.sls_price IS NULL OR b.sls_price <= 0
+                THEN b.sls_sales / NULLIF(b.sls_quantity, 0)
+            ELSE b.sls_price
+        END AS corrected_price
+    FROM bronze.crm_sales_details AS b
+) AS b;
+
+-- Verify the number of transformed sales records.
+SELECT COUNT(*) AS crm_sales_details_row_count FROM crm_sales_details;

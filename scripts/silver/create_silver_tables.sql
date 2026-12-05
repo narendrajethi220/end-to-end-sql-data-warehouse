@@ -25,14 +25,15 @@ CREATE TABLE crm_cust_info (
 
 DROP TABLE IF EXISTS crm_prd_info;
 CREATE TABLE crm_prd_info (
-    prd_id       INT,
-    prd_key      VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    prd_nm       VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    prd_cost     INT,
-    prd_line     VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    prd_start_dt     DATE,
-    prd_end_dt       DATE,
-    dwh_create_date  DATETIME DEFAULT CURRENT_TIMESTAMP
+    prd_id          INT,
+    cat_id          VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    prd_key         VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    prd_nm          VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    prd_cost        INT,
+    prd_line        VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    prd_start_dt    DATE,
+    prd_end_dt      DATE,
+    dwh_create_date DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 DROP TABLE IF EXISTS crm_sales_details;
@@ -40,9 +41,9 @@ CREATE TABLE crm_sales_details (
     sls_ord_num  VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
     sls_prd_key  VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
     sls_cust_id  INT,
-    sls_order_dt INT,
-    sls_ship_dt  INT,
-    sls_due_dt   INT,
+    sls_order_dt DATE,
+    sls_ship_dt  DATE,
+    sls_due_dt   DATE,
     sls_sales       INT,
     sls_quantity    INT,
     sls_price       INT,
