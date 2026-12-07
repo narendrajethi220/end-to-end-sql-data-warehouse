@@ -1,7 +1,7 @@
 /*
 ===============================================================================
 Script:     load_silver_tables.sql
-Purpose:    Transform CRM customer, product, and sales data from Bronze to Silver.
+Purpose:    Transform CRM and ERP source data from Bronze to Silver.
 
 WARNING:    This script truncates the listed Silver tables before loading them.
 ===============================================================================
@@ -163,3 +163,78 @@ FROM (
 
 -- Verify the number of transformed sales records.
 SELECT COUNT(*) AS crm_sales_details_row_count FROM crm_sales_details;
+
+
+-- Reload the Silver ERP customer table from the Bronze source.
+TRUNCATE TABLE erp_cust_az12;
+
+INSERT INTO erp_cust_az12 (
+    cid,
+    bdate,
+    gen
+)
+SELECT
+    -- Remove the NAS source-system prefix from the customer ID.
+    CASE
+        WHEN b.cid LIKE 'NAS%' THEN SUBSTRING(b.cid, 4, LENGTH(b.cid))
+        ELSE b.cid
+    END AS cid,
+    -- Replace future birth dates with NULL.
+    CASE
+        WHEN b.bdate > CURDATE() THEN NULL
+        ELSE b.bdate
+    END AS bdate,
+    -- Standardize gender values.
+    CASE
+        WHEN UPPER(TRIM(REPLACE(b.gen, '\r', ''))) IN ('F', 'FEMALE') THEN 'Female'
+        WHEN UPPER(TRIM(REPLACE(b.gen, '\r', ''))) IN ('M', 'MALE') THEN 'Male'
+        ELSE 'n/a'
+    END AS gen
+FROM bronze.erp_cust_az12 AS b;
+
+-- Verify the number of transformed ERP customer records.
+SELECT COUNT(*) AS erp_cust_az12_row_count FROM erp_cust_az12;
+
+
+-- Reload the Silver ERP location table from the Bronze source.
+TRUNCATE TABLE erp_loc_a101;
+
+INSERT INTO erp_loc_a101 (
+    cid,
+    cntry
+)
+SELECT
+    -- Remove hyphens so the customer ID matches the CRM customer key format.
+    REPLACE(b.cid, '-', '') AS cid,
+    -- Standardize country names and replace missing values.
+    CASE
+        WHEN TRIM(REPLACE(b.cntry, '\r', '')) = 'DE' THEN 'Germany'
+        WHEN TRIM(REPLACE(b.cntry, '\r', '')) IN ('US', 'USA') THEN 'United States'
+        WHEN TRIM(b.cntry) = '' OR b.cntry IS NULL THEN 'n/a'
+        ELSE TRIM(b.cntry)
+    END AS cntry
+FROM bronze.erp_loc_a101 AS b;
+
+-- Verify the number of transformed ERP location records.
+SELECT COUNT(*) AS erp_loc_a101_row_count FROM erp_loc_a101;
+
+
+-- Reload the Silver ERP product-category table from the Bronze source.
+TRUNCATE TABLE erp_px_cat_g1v2;
+
+INSERT INTO erp_px_cat_g1v2 (
+    id,
+    cat,
+    subcat,
+    maintenance
+)
+SELECT
+    b.id,
+    b.cat,
+    b.subcat,
+    -- Remove carriage-return characters from the source value.
+    REPLACE(b.maintenance, '\r', '') AS maintenance
+FROM bronze.erp_px_cat_g1v2 AS b;
+
+-- Verify the number of transformed ERP product-category records.
+SELECT COUNT(*) AS erp_px_cat_g1v2_row_count FROM erp_px_cat_g1v2;
