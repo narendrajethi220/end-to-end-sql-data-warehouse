@@ -9,7 +9,60 @@ WARNING:    This script truncates the listed Silver tables before loading them.
 
 USE silver;
 
+DROP PROCEDURE IF EXISTS usp_load_silver;
+
+DELIMITER //
+
+CREATE PROCEDURE usp_load_silver()
+BEGIN
+    DECLARE v_batch_start_time DATETIME;
+    DECLARE v_batch_end_time DATETIME;
+    DECLARE v_load_start_time DATETIME;
+    DECLARE v_load_end_time DATETIME;
+    DECLARE v_current_step VARCHAR(100);
+    DECLARE v_error_code INT;
+    DECLARE v_sql_state CHAR(5);
+    DECLARE v_error_message TEXT;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        GET DIAGNOSTICS CONDITION 1
+            v_error_code = MYSQL_ERRNO,
+            v_sql_state = RETURNED_SQLSTATE,
+            v_error_message = MESSAGE_TEXT;
+
+        SET v_batch_end_time = NOW();
+
+        INSERT INTO error_db.error_log (
+            error_code,
+            error_message,
+            error_source
+        )
+        VALUES (
+            v_error_code,
+            CONCAT('SQLSTATE: ', v_sql_state, ' | ', v_error_message),
+            CONCAT('silver.usp_load_silver | ', v_current_step)
+        );
+
+        SELECT
+            'FAILED' AS status,
+            v_current_step AS failed_step,
+            v_batch_start_time AS batch_start_time,
+            v_batch_end_time AS batch_end_time,
+            TIMESTAMPDIFF(SECOND, v_batch_start_time, v_batch_end_time) AS duration_seconds;
+    END;
+
+    SET v_batch_start_time = NOW();
+
+    SELECT '=============================================' AS status;
+    SELECT 'Loading Silver layer' AS status;
+    SELECT CONCAT('Batch started: ', v_batch_start_time) AS status;
+    SELECT '=============================================' AS status;
+
 -- Reload the Silver customer table from the Bronze source.
+SET v_current_step = 'crm_cust_info';
+SET v_load_start_time = NOW();
+SELECT CONCAT('Loading table: ', v_current_step) AS status;
 TRUNCATE TABLE crm_cust_info;
 
 INSERT INTO crm_cust_info (
@@ -54,9 +107,18 @@ WHERE latest_record = 1;
 
 -- Verify the number of transformed customer records.
 SELECT COUNT(*) AS crm_cust_info_row_count FROM crm_cust_info;
+SET v_load_end_time = NOW();
+SELECT
+    v_current_step AS table_name,
+    v_load_start_time AS load_start_time,
+    v_load_end_time AS load_end_time,
+    TIMESTAMPDIFF(SECOND, v_load_start_time, v_load_end_time) AS duration_seconds;
 
 
 -- Reload the Silver product table from the Bronze source.
+SET v_current_step = 'crm_prd_info';
+SET v_load_start_time = NOW();
+SELECT CONCAT('Loading table: ', v_current_step) AS status;
 TRUNCATE TABLE crm_prd_info;
 
 INSERT INTO crm_prd_info (
@@ -106,9 +168,18 @@ FROM bronze.crm_prd_info AS b;
 
 -- Verify the number of transformed product records.
 SELECT COUNT(*) AS crm_prd_info_row_count FROM crm_prd_info;
+SET v_load_end_time = NOW();
+SELECT
+    v_current_step AS table_name,
+    v_load_start_time AS load_start_time,
+    v_load_end_time AS load_end_time,
+    TIMESTAMPDIFF(SECOND, v_load_start_time, v_load_end_time) AS duration_seconds;
 
 
 -- Reload the Silver sales table from the Bronze source.
+SET v_current_step = 'crm_sales_details';
+SET v_load_start_time = NOW();
+SELECT CONCAT('Loading table: ', v_current_step) AS status;
 TRUNCATE TABLE crm_sales_details;
 
 INSERT INTO crm_sales_details (
@@ -163,9 +234,18 @@ FROM (
 
 -- Verify the number of transformed sales records.
 SELECT COUNT(*) AS crm_sales_details_row_count FROM crm_sales_details;
+SET v_load_end_time = NOW();
+SELECT
+    v_current_step AS table_name,
+    v_load_start_time AS load_start_time,
+    v_load_end_time AS load_end_time,
+    TIMESTAMPDIFF(SECOND, v_load_start_time, v_load_end_time) AS duration_seconds;
 
 
 -- Reload the Silver ERP customer table from the Bronze source.
+SET v_current_step = 'erp_cust_az12';
+SET v_load_start_time = NOW();
+SELECT CONCAT('Loading table: ', v_current_step) AS status;
 TRUNCATE TABLE erp_cust_az12;
 
 INSERT INTO erp_cust_az12 (
@@ -194,9 +274,18 @@ FROM bronze.erp_cust_az12 AS b;
 
 -- Verify the number of transformed ERP customer records.
 SELECT COUNT(*) AS erp_cust_az12_row_count FROM erp_cust_az12;
+SET v_load_end_time = NOW();
+SELECT
+    v_current_step AS table_name,
+    v_load_start_time AS load_start_time,
+    v_load_end_time AS load_end_time,
+    TIMESTAMPDIFF(SECOND, v_load_start_time, v_load_end_time) AS duration_seconds;
 
 
 -- Reload the Silver ERP location table from the Bronze source.
+SET v_current_step = 'erp_loc_a101';
+SET v_load_start_time = NOW();
+SELECT CONCAT('Loading table: ', v_current_step) AS status;
 TRUNCATE TABLE erp_loc_a101;
 
 INSERT INTO erp_loc_a101 (
@@ -217,9 +306,18 @@ FROM bronze.erp_loc_a101 AS b;
 
 -- Verify the number of transformed ERP location records.
 SELECT COUNT(*) AS erp_loc_a101_row_count FROM erp_loc_a101;
+SET v_load_end_time = NOW();
+SELECT
+    v_current_step AS table_name,
+    v_load_start_time AS load_start_time,
+    v_load_end_time AS load_end_time,
+    TIMESTAMPDIFF(SECOND, v_load_start_time, v_load_end_time) AS duration_seconds;
 
 
 -- Reload the Silver ERP product-category table from the Bronze source.
+SET v_current_step = 'erp_px_cat_g1v2';
+SET v_load_start_time = NOW();
+SELECT CONCAT('Loading table: ', v_current_step) AS status;
 TRUNCATE TABLE erp_px_cat_g1v2;
 
 INSERT INTO erp_px_cat_g1v2 (
@@ -238,3 +336,25 @@ FROM bronze.erp_px_cat_g1v2 AS b;
 
 -- Verify the number of transformed ERP product-category records.
 SELECT COUNT(*) AS erp_px_cat_g1v2_row_count FROM erp_px_cat_g1v2;
+SET v_load_end_time = NOW();
+SELECT
+    v_current_step AS table_name,
+    v_load_start_time AS load_start_time,
+    v_load_end_time AS load_end_time,
+    TIMESTAMPDIFF(SECOND, v_load_start_time, v_load_end_time) AS duration_seconds;
+
+    SET v_batch_end_time = NOW();
+
+    SELECT '=============================================' AS status;
+    SELECT 'Silver layer load completed' AS status;
+    SELECT CONCAT('Batch ended: ', v_batch_end_time) AS status;
+    SELECT
+        v_batch_start_time AS batch_start_time,
+        v_batch_end_time AS batch_end_time,
+        TIMESTAMPDIFF(SECOND, v_batch_start_time, v_batch_end_time) AS batch_duration_seconds;
+    SELECT '=============================================' AS status;
+END //
+
+DELIMITER ;
+
+CALL usp_load_silver();
