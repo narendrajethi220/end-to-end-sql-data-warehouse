@@ -41,3 +41,21 @@ FROM silver.crm_prd_info AS pn
 LEFT JOIN silver.erp_px_cat_g1v2 AS px
     ON pn.cat_id = px.id
 WHERE pn.prd_end_dt IS NULL; -- Filter out historical product versions
+
+
+CREATE OR REPLACE VIEW gold.fact_sales AS
+SELECT
+    sd.sls_ord_num AS order_number,
+    pd.product_key,
+    cr.customer_key,
+    sd.sls_order_dt AS order_date,
+    sd.sls_ship_dt AS shipping_date,
+    sd.sls_due_dt AS due_date,
+    sd.sls_sales AS sales_amount,
+    sd.sls_quantity AS quantity,
+    sd.sls_price AS price
+FROM silver.crm_sales_details AS sd
+LEFT JOIN gold.dim_products AS pd
+    ON sd.sls_prd_key = pd.product_number
+LEFT JOIN gold.dim_customers AS cr
+    ON sd.sls_cust_id = cr.customer_id;

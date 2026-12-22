@@ -1,32 +1,64 @@
-# End-to-End SQL Data Warehouse | Data Engineering Project
+# End-to-End SQL Data Warehouse
 
-Welcome to the **Data Warehouse and Analytics Project**, demonstrating end-to-end data engineering practices, including data ingestion, ETL, data modeling, and analytics to transform raw data into meaningful business insights.
+A MySQL data warehouse project that transforms CRM and ERP CSV extracts into
+business-ready reporting views using a Bronze, Silver, and Gold architecture.
 
-## Project Requirements
+## Architecture
 
-### Building the Data Warehouse (Data Engineering)
+```text
+CRM / ERP CSV files → Bronze → Silver → Gold
+                     Raw      Cleaned    Reporting views
+```
 
-#### Objective
+| Layer | Purpose |
+|---|---|
+| Bronze | Loads raw CRM and ERP CSV data without business transformations. |
+| Silver | Cleans, standardizes, validates, and integrates source data. |
+| Gold | Provides customer and product dimensions plus a sales fact view for reporting. |
 
-Develop a modern Data Warehouse using MySQL to consolidate sales date enabling analytical reporting and informed decision making.
+## Gold Data Model
 
+| Object | Description |
+|---|---|
+| `gold.dim_customers` | Customer, demographic, and location attributes. |
+| `gold.dim_products` | Current product, category, and maintenance attributes. |
+| `gold.fact_sales` | Sales order-line measures linked to customer and product dimensions. |
 
-#### Specifications
-- Data Source:
-- Data Quality:
-- Integration:
-- Scope:
-- Documentation:
+## Project Structure
 
-### BI: Analytics & Reporting (Data Analytics)
+```text
+datasets/              Source CRM and ERP CSV files
+scripts/
+  bronze/              Raw table creation and CSV loading
+  silver/              Cleansing and transformation procedure
+  gold/                Reporting-view definitions
+  error_handling/      Error-log database and table setup
+tests/                 Silver-layer quality checks
+docs/                  Data catalog and draw.io diagrams
+```
 
-#### Objective
-Develop SQL-based analytics to deliver detailed insights into:
+## Run Order
 
-**Customer Behavior**
-**Product Performance**
-**Sales Trends**
+1. Run `scripts/init_database.sql`.
+2. Run `scripts/error_handling/create_error_log.sql`.
+3. Run Bronze table creation and loading scripts.
+4. Run Silver table creation, then `scripts/silver/load_silver_tables.sql`.
+5. Run `scripts/gold/create_gold_views.sql`.
+6. Run `tests/quality_checks_for_silver_layer.sql`.
 
-## Livense
+> `init_database.sql` recreates the Bronze, Silver, and Gold databases. Run it
+> only when it is safe to remove their existing data.
 
-## About Me
+## Operations and Quality
+
+- Bronze loads use `LOAD DATA LOCAL INFILE` with row counts and duration output.
+- Silver transformations run through `usp_load_silver`, with per-table timing
+  and SQL error logging to `error_db.error_log`.
+- Quality checks validate identifiers, standardized attributes, sales measures,
+  dates, and key relationships after the Silver load.
+
+## Documentation
+
+- [Gold data catalog](docs/data_catalog.md)
+- [Warehouse data-flow diagram](docs/data_flow_diagram.drawio)
+- [ETL transformation diagram](docs/etl_transformation_diagram.drawio)
